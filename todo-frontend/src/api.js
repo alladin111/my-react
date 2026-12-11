@@ -35,7 +35,17 @@ export async function updateTask(id, data) {
   if (!res.ok) throw new Error(`Ошибка обновления: ${res.status}`);
   return res.json();
 }
-
+async function handleResponse(res) {
+  if (!res.ok) {
+    let message = `Ошибка ${res.status}`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch { /* тело не JSON */ }
+    throw new Error(message);
+  }
+  return res.json();
+}
 // DELETE /api/tasks/:id
 export async function deleteTask(id) {
   const res = await fetch(`${API_URL}/api/tasks/${id}`, {
