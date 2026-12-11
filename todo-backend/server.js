@@ -9,7 +9,31 @@ const API_KEY = process.env.API_KEY;
 // --- Middleware ---
 app.use(cors()); // разрешаем кросс-доменные запросы с клиента
 app.use(express.json()); // парсинг JSON-тела
+// --- Вспомогательные валидаторы ---
 
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Проверка title: обязателен, строка, непустой после trim
+function validateTitle(title) {
+  if (typeof title !== "string") {
+    return "Поле title должно быть строкой";
+  }
+  if (!title.trim()) {
+    return "Поле title не может быть пустым";
+  }
+  return null; // ошибок нет
+}
+
+// Проверка completed: если передан — только boolean
+function validateCompleted(completed) {
+  if (completed === undefined) return null; // не передан — ок
+  if (typeof completed !== "boolean") {
+    return "Поле completed должно быть логическим (true или false)";
+  }
+  return null;
+}
 // Middleware проверки API-ключа
 function checkApiKey(req, res, next) {
   const provided = req.header("x-api-key");
@@ -39,12 +63,26 @@ app.get("/api/tasks", (req, res) => {
   res.json(tasks);
 });
 
-// POST /api/tasks — добавить задачу
 app.post("/api/tasks", (req, res) => {
-  const { title } = req.body;
-  if (!title || typeof title !== "string" || !title.trim()) {
-    return res.status(400).json({ error: "Поле title обязательно" });
+  // 1) Тело должно быть JSON-объектом
+  if (!isPlainObject(req.body)) {
+    return res.status(400).json({
+      error: "Ожидается JSON-объект в теле запроса",
+      expected: { title: "string" },
+    });
   }
+
+  const { title } = req.body;
+
+  // 2) Валидация title
+  const titleError = validateTitle(title);
+  if (titleError) {
+    return res.status(400).json({
+      error: titleError,
+      expected: { title: "string (непустая)" },
+    });
+  }
+
   const newTask = {
     id: nextId++,
     title: title.trim(),
@@ -54,23 +92,58 @@ app.post("/api/tasks", (req, res) => {
   res.status(201).json(newTask);
 });
 
-// PUT /api/tasks/:id — обновить задачу
 app.put("/api/tasks/:id", (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: "Некорректный id" });
+  }
+
+  // 1) Тело должно быть JSON-объектом
+  if (!isPlainObject(req.body)) {
+    return res.status(400).json({
+      error: "Ожидается JSON-объект в теле запроса",
+      expected: { title: "string?", completed: "boolean?" },
+    });
+  }
+
   const task = tasks.find((t) => t.id === id);
   if (!task) {
     return res.status(404).json({ error: "Задача не найдена" });
   }
+
   const { title, completed } = req.body;
+
+  // 2) Хотя бы одно поле должно быть передано
+  if (title === undefined && completed === undefined) {
+    return res.status(400).json({
+      error: "Передайте хотя бы одно поле: title или completed",
+      expected: { title: "string?", completed: "boolean?" },
+    });
+  }
+
+  // 3) Валидация title (если передан)
   if (title !== undefined) {
-    if (typeof title !== "string" || !title.trim()) {
-      return res.status(400).json({ error: "Некорректный title" });
+    const titleError = validateTitle(title);
+    if (titleError) {
+      return res.status(400).json({ error: titleError });
     }
-    task.title = title.trim();
   }
+
+  // 4) Валидация completed (если передан) — только boolean!
   if (completed !== undefined) {
-    task.completed = Boolean(completed);
+    const completedError = validateCompleted(completed);
+    if (completedError) {
+      return res.status(400).json({
+        error: completedError,
+        expected: { completed: "boolean" },
+      });
+    }
   }
+
+  // 5) Применяем изменения
+  if (title !== undefined) task.title = title.trim();
+  if (completed !== undefined) task.completed = completed;
+
   res.json(task);
 });
 

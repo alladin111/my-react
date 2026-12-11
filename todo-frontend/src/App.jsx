@@ -1,19 +1,15 @@
 import { useEffect, useState, useCallback } from "react";
 import TaskInput from "./components/TaskInput";
 import TaskList from "./components/TaskList";
-import {
-  fetchTasks,
-  createTask,
-  updateTask,
-  deleteTask,
-} from "./api";
+import { fetchTasks, createTask, updateTask, deleteTask } from "./api";
 
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null);        // текст ошибки (баннер)
+  const [retryAction, setRetryAction] = useState(null); // функция повтора
 
-  // Загрузка задач при монтировании
+  // Загрузка при монтировании
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -26,48 +22,87 @@ export default function App() {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
-  // Добавление
-  const handleAddTask = useCallback(async (title) => {
+  // Универсальный помощник: выполняет действие, при ошибке сохраняет retry
+  const runAction = useCallback(async (action, onSuccess) => {
+    setError(null);
+    setRetryAction(null);
     try {
-      const newTask = await createTask(title);
-      setTasks((prev) => [...prev, newTask]);
+      await action();
+      if (onSuccess) onSuccess();
     } catch (e) {
       setError(e.message);
+      // сохраняем функцию повтора
+      setRetryAction(() => async () => {
+        await runAction(action, onSuccess);
+      });
+      throw e; // пробрасываем, чтобы TaskInput не очистил поле
     }
   }, []);
 
-  // Удаление
+  // Добавление: TaskInput ждёт промис, чтобы очистить поле только при успехе
+  const handleAddTask = useCallback(async (title) => {
+    await runAction(
+      async () => {
+        const newTask = await createTask(title);
+        setTasks((prev) => [...prev, newTask]);
+      }
+    );
+  }, [runAction]);
+
   const handleDeleteTask = useCallback(async (id) => {
-    try {
+    await runAction(async () => {
       await deleteTask(id);
       setTasks((prev) => prev.filter((t) => t.id !== id));
-    } catch (e) {
-      setError(e.message);
-    }
-  }, []);
+    }).catch(() => {});
+  }, [runAction]);
 
-  // Обновление
   const handleUpdateTask = useCallback(async (id, data) => {
-    try {
+    await runAction(async () => {
       const updated = await updateTask(id, data);
       setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
-    } catch (e) {
-      setError(e.message);
-    }
-  }, []);
+    }).catch(() => {});
+  }, [runAction]);
 
   if (loading) return <p>Загрузка...</p>;
-  if (error) return <p style={{ color: "red" }}>Ошибка: {error}</p>;
 
   return (
     <div style={{ maxWidth: 600, margin: "40px auto", fontFamily: "sans-serif" }}>
       <h1>TodoList</h1>
+
+      {/* Баннер ошибки — не заменяет список */}
+      {error && (
+        <div
+          style={{
+            background: "#fdecea",
+            border: "1px solid #f5c6cb",
+            color: "#721c24",
+            padding: 8,
+            borderRadius: 4,
+            marginBottom: 12,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span>Ошибка: {error}</span>
+          <span style={{ display: "flex", gap: 8 }}>
+            {retryAction && (
+              <button onClick={() => retryAction().catch(() => {})}>
+                Повторить
+              </button>
+            )}
+            <button onClick={() => { setError(null); setRetryAction(null); }}>
+              Закрыть
+            </button>
+          </span>
+        </div>
+      )}
+
       <TaskInput onAdd={handleAddTask} />
+
       <TaskList
         tasks={tasks}
         onUpdate={handleUpdateTask}
