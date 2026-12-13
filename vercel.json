@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "todo-backend": {
+      "root": "todo-backend",
+      "framework": "express"
+    },
+    "todo-frontend": {
+      "root": "todo-frontend",
+      "framework": "vite"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "todo-backend" } },
+    { "source": "/(.*)",     "destination": { "service": "todo-frontend" } }
+  ]
+}
