@@ -1,19 +1,26 @@
 // src/api.js
-const API_URL = import.meta.env.VITE_API_URL || "";
+const API_URL = import.meta.env.VITE_API_URL || window.location.origin + '/api';
+const API_KEY = import.meta.env.VITE_API_KEY || "";
+
+console.log('[API] API_URL:', API_URL);
+console.log('[API] API_KEY (первые 8 символов):', API_KEY.substring(0, 8) + '...');
 
 async function handleResponse(res) {
   if (!res.ok) {
     let message = `Ошибка ${res.status}`;
+    console.error('[API] Статус не OK:', res.status, res.statusText);
     try {
       const data = await res.json();
+      console.error('[API] Ответ сервера:', data);
       if (data?.error) message = data.error;
-    } catch { /* тело не JSON */ }
+    } catch (e) { console.error('[API] Не удалось прочитать ответ:', e); }
     throw new Error(message);
   }
   return res.json();
 }
 
-const headers = { "Content-Type": "application/json" };
+const headers = { "Content-Type": "application/json", "x-api-key": API_KEY };
+console.log('[API] Заголовки запроса:', headers);
 
 export async function fetchTasks() {
   const res = await fetch(`${API_URL}/api/tasks`, { headers });

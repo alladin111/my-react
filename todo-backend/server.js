@@ -7,8 +7,9 @@ const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.API_KEY;
 
 // --- Middleware ---
-app.use(cors()); // разрешаем кросс-доменные запросы с клиента
-app.use(express.json()); // парсинг JSON-тела
+app.use(cors({ origin: '*' })); // разрешаем кросс-доменные запросы с клиента
+app.use(express.json())
+  .set('trust-proxy', true); // доверяем прокси для CORS заголовков
 // --- Вспомогательные валидаторы ---
 
 function isPlainObject(value) {
