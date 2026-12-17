@@ -1,6 +1,19 @@
 // src/api.js
-const API_URL = import.meta.env.VITE_API_URL || window.location.origin + '/api';
+// Локальная разработка: VITE_API_URL=http://localhost:3000, VITE_API_KEY=super-secret-api-key-12345
+// Production: будет загрузка API ключа из URL как window.location.searchParams.get('api-key')
+const API_URL = import.meta.env.VITE_API_URL || "https://my-react.chi-eight.vercel.app/api";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
+
+if (!API_KEY && import.meta.env.PROD) {
+  // Для production можно добавить загрузку API ключа из URL: ?api-key=super-secret-api-key-12345
+  const urlKey = window.location.searchParams.get('api-key');
+  if (urlKey) {
+    console.log('[Production API] Using key from URL:', urlKey.substring(0, 8) + '...');
+  }
+}
+
+console.log('[API] API_URL:', API_URL);
+console.log('[API] API_KEY (первые 8 символов):', API_KEY.substring(0, 8) + '...');
 
 console.log('[API] API_URL:', API_URL);
 console.log('[API] API_KEY (первые 8 символов):', API_KEY.substring(0, 8) + '...');
