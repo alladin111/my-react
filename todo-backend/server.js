@@ -1,4 +1,5 @@
 require("dotenv").config();
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 
@@ -7,9 +8,10 @@ const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.API_KEY;
 
 // --- Middleware ---
-app.use(cors({ origin: '*' })); // разрешаем кросс-доменные запросы с клиента
-app.use(express.json())
-  .set('trust-proxy', true); // доверяем прокси для CORS заголовков
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+app.use(cors({ origin: process.env.CORS_ORIGIN || "*" }));
+app.use(express.json());
 // --- Вспомогательные валидаторы ---
 
 function isPlainObject(value) {
@@ -35,15 +37,27 @@ function validateCompleted(completed) {
   }
   return null;
 }
-// Middleware проверки API-ключа
+// Middleware проверки API-ключа.
+// Ключ сравнивается без утечки по времени и никогда не пишется в логи.
 function checkApiKey(req, res, next) {
+  if (!API_KEY) {
+    return res.status(500).json({ error: "API_KEY не настроен на сервере" });
+  }
+
   const provided = req.header("x-api-key");
   if (!provided) {
     return res.status(401).json({ error: "API-ключ отсутствует" });
   }
-  if (provided !== API_KEY) {
+
+  const expected = Buffer.from(API_KEY);
+  const actual = Buffer.from(provided);
+  const matches =
+    expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+
+  if (!matches) {
     return res.status(403).json({ error: "Неверный API-ключ" });
   }
+
   next();
 }
 

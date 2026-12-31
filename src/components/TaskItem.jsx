@@ -1,15 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 export default function TaskItem({ task, onUpdate, onDelete }) {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [submitting, setSubmitting] = useState(false);
 
-  // Если задача обновилась извне (например, после успешного PUT),
-  // синхронизируем локальное поле ввода
-  useEffect(() => {
+  // При входе в режим редактирования берём актуальный заголовок
+  const startEditing = () => {
     setTitle(task.title);
-  }, [task.title]);
+    setIsEditing(true);
+  };
 
   // Сохранение переименования: закрываем режим только при успехе
   const handleSave = async () => {
@@ -119,7 +119,7 @@ export default function TaskItem({ task, onUpdate, onDelete }) {
           >
             {task.title}
           </span>
-          <button onClick={() => setIsEditing(true)} disabled={submitting}>
+          <button onClick={startEditing} disabled={submitting}>
             Изменить
           </button>
           <button onClick={handleDelete} disabled={submitting}>

@@ -7,7 +7,7 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);        // текст ошибки (баннер)
-  const [retryAction, setRetryAction] = useState(null); // функция повтора
+  const [retryAction, setRetryAction] = useState(null); // последнее неудачное действие
 
   // Загрузка при монтировании
   useEffect(() => {
@@ -34,10 +34,9 @@ export default function App() {
       if (onSuccess) onSuccess();
     } catch (e) {
       setError(e.message);
-      // сохраняем функцию повтора
-      setRetryAction(() => async () => {
-        await runAction(action, onSuccess);
-      });
+      // сохраняем действие, чтобы пользователь мог повторить его без ссылки
+      // на сам runAction внутри его же useCallback
+      setRetryAction({ action, onSuccess });
       throw e; // пробрасываем, чтобы TaskInput не очистил поле
     }
   }, []);
@@ -90,7 +89,11 @@ export default function App() {
           <span>Ошибка: {error}</span>
           <span style={{ display: "flex", gap: 8 }}>
             {retryAction && (
-              <button onClick={() => retryAction().catch(() => {})}>
+              <button
+                onClick={() =>
+                  runAction(retryAction.action, retryAction.onSuccess).catch(() => {})
+                }
+              >
                 Повторить
               </button>
             )}
