@@ -67,9 +67,19 @@ export default function App() {
 
   if (loading) return <p>Загрузка...</p>;
 
+  const completedCount = tasks.filter((task) => task.completed).length;
+
   return (
     <div style={{ maxWidth: 600, margin: "40px auto", fontFamily: "sans-serif" }}>
       <h1>TodoList</h1>
+
+      <p
+        aria-live="polite"
+        style={{ color: "#555", marginTop: -8, marginBottom: 16 }}
+      >
+        Всего задач: {tasks.length} · выполнено: {completedCount} · осталось:{" "}
+        {tasks.length - completedCount}
+      </p>
 
       {/* Баннер ошибки — не заменяет список */}
       {error && (
