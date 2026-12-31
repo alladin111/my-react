@@ -45,6 +45,21 @@ describe("App component", () => {
     expect(await screen.findByText("Новая")).toBeInTheDocument();
   });
 
+  test("показывает сводку по задачам", async () => {
+    fetchTasks.mockResolvedValue([
+      { id: 1, title: "Задача 1", completed: false },
+      { id: 2, title: "Задача 2", completed: true },
+    ]);
+
+    render(<App />);
+
+    expect(
+      await screen.findByText(
+        /Всего задач: 2 · выполнено: 1 · осталось: 1/i
+      )
+    ).toBeInTheDocument();
+  });
+
   test("удаляет задачу", async () => {
     deleteTask.mockResolvedValue({ message: "ok" });
 
