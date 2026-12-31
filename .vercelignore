@@ -2,4 +2,5 @@ todo-backend
 .npm-cache
 .qwen
 coverage
-.env.local
+.env
+.env.*

@@ -121,10 +121,7 @@ Vercel автоматически создаёт deployment при каждом 
 ### CI/CD-сценарий
 
 ```bash
-# опубликовать текущую ветку main
-git push origin main
-
-# создать ветку с изменениями
+# создать ветку с изменениями (если её ещё нет)
 git checkout -b feature-optimization
 # ... изменить README/интерфейс ...
 git add .
@@ -136,6 +133,15 @@ git checkout main
 git merge --no-ff feature-optimization
 git push origin main
 # Production обновится автоматически
+```
+
+Ветка `feature-optimization` уже создана и смержена в локальный `main`.
+Чтобы сначала увидеть Preview, а затем обновить Production, отправьте ветки
+именно в таком порядке:
+
+```bash
+git push -u origin feature-optimization   # Preview-ссылка
+git push origin main                      # Production после проверки Preview
 ```
 
 ## Безопасность
