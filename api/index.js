@@ -123,6 +123,23 @@ function handleHealth(res) {
   });
 }
 
+// В обычных (не Next.js) Vercel-функциях нет многосегментного catch-all.
+// Поэтому vercel.json переписывает /api/<path> в /api?_path=<path>.
+// Здесь восстанавливаем исходный путь, чтобы код работал и локально,
+// и после платформенного rewrite.
+function restoreOriginalUrl(req) {
+  if (!req.url) return;
+
+  const host = req.headers?.host || "localhost";
+  const url = new URL(req.url, `http://${host}`);
+  const originalPath = url.searchParams.get("_path");
+  if (!originalPath) return;
+
+  url.searchParams.delete("_path");
+  const query = url.searchParams.toString();
+  req.url = `/api/${originalPath.replace(/^\/+/, "")}${query ? `?${query}` : ""}`;
+}
+
 async function handleLocal(req, res) {
   const method = (req.method || "GET").toUpperCase();
   const pathname = new URL(req.url || "/", "http://localhost").pathname;
@@ -209,6 +226,7 @@ async function handleLocal(req, res) {
 
 export default async function handler(req, res) {
   try {
+    restoreOriginalUrl(req);
     const pathname = new URL(req.url || "/", "http://localhost").pathname;
 
     if (pathname === "/api/health") return handleHealth(res);

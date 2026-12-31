@@ -12,7 +12,7 @@ React + Vite, API — на Express. Для деплоя на Vercel клиент
 | Путь | Назначение |
 | --- | --- |
 | `src/` | React-клиент (Vite) |
-| `api/[...path].js` | Serverless-функция Vercel для `/api/*` |
+| `api/index.js` | Единая serverless-функция Vercel для `/api/*` |
 | `todo-backend/` | Исходный Express-сервер для локальной разработки и отдельного деплоя |
 | `vercel.json` | Настройки сборки Vercel: Vite, `npm run build`, `dist` |
 | `.env.example` | Шаблон переменных окружения без секретов |
@@ -74,7 +74,20 @@ npm run lint    # oxlint
 
 ## Как работает API на Vercel
 
-Файл `api/[...path].js` обслуживает `/api/tasks` и `/api/tasks/:id`.
+Файл `api/index.js` обслуживает `/api/tasks` и `/api/tasks/:id`. Все запросы
+`/api/*` направляются в него правилом из `vercel.json`:
+
+```json
+{ "source": "/api/:path*", "destination": "/api?_path=:path*" }
+```
+
+Это важно: в обычном (не Next.js) проекте Vercel файл вида `api/[...path].js`
+считается динамическим сегментом **только на один уровень**. Поэтому
+`/api/tasks` работал, а `/api/tasks/1` получал платформенный 404 ещё до
+вызова функции. Rewrite передаёт вложенный путь в параметре `_path`, а
+функция `restoreOriginalUrl()` восстанавливает из него исходный `/api/...`
+перед обработкой. Так работают и `GET /api/tasks`, и `PUT`/`DELETE`
+`/api/tasks/:id`.
 
 Режимы:
 

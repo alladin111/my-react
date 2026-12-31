@@ -35,10 +35,15 @@
   - Framework — **Vite**;
   - Build Command — **`npm run build`**;
   - Output Directory — **`dist`**.
-- В корне создан `api/[...path].js` — serverless-функция Vercel для `/api/*`.
+- В корне создана единая serverless-функция `api/index.js` для `/api/*`.
   Она выполняет CRUD задач, а при заданных `BACKEND_URL` и `API_KEY`
   проксирует запросы во внешний Express-бэкенд, добавляя `x-api-key` только
   на серверной стороне.
+- В `vercel.json` добавлен rewrite `/api/:path*` → `/api?_path=:path*`:
+  в обычных (не Next.js) Vercel-функциях `[...path]` захватывает только один
+  сегмент, из-за чего `PUT`/`DELETE` `/api/tasks/:id` получали платформенный
+  404. Вложенный путь передаётся через параметр `_path`, а функция
+  `restoreOriginalUrl()` восстанавливает исходный `req.url` перед обработкой.
 - Настроен Vite dev-proxy: браузер обращается к `/api`, а ключ добавляет
   dev-сервер. В production это делает serverless-функция.
 - `.gitignore` дополнен: игнорируются `node_modules/`, `dist/`, `.env`,
