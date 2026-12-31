@@ -5,9 +5,9 @@ React + Vite, API — на Express. Для деплоя на Vercel клиент
 статику, а `/api/*` обслуживает serverless-функция, которая скрывает API-ключ
 от браузера.
 
-Подробный ход выполнения и результаты проверок — в [REPORT.md](REPORT.md).
 
-## Структура
+
+ Структура
 
 | Путь | Назначение |
 | --- | --- |
@@ -20,18 +20,18 @@ React + Vite, API — на Express. Для деплоя на Vercel клиент
 Позже клиент из `todo-frontend/` перенесён в корень, чтобы Vercel мог
 собирать проект со стандартными настройками (Root Directory — `.`).
 
-## Возможности
+ Возможности
 
 - добавление, редактирование, удаление и отметка выполнения задач;
 - баннер ошибки с кнопкой повтора последнего действия;
 - сводка «всего / выполнено / осталось» с `aria-live` для доступности;
 - адаптивная вёрстка и понятные состояния загрузки/пустого списка.
 
-## Локальный запуск
+ Локальный запуск
 
 Требуется Node.js 20+ и npm.
 
-### 1. Бэкенд
+# 1. Бэкенд
 
 ```bash
 cd todo-backend
@@ -44,7 +44,7 @@ npm start
 
 Сервер запустится на `http://localhost:3000`.
 
-### 2. Клиент
+# 2. Клиент
 
 В корне репозитория:
 
@@ -64,7 +64,7 @@ Vite проксирует запросы на Express и сам добавляе
 (см. `vite.config.js`). В production это делает serverless-функция. Поэтому
 ключ не попадает в JavaScript-бандл и не виден в DevTools.
 
-## Проверки
+ Проверки
 
 ```bash
 npm run build   # production-сборка в dist/
@@ -72,7 +72,7 @@ npm test        # тесты Jest + Testing Library
 npm run lint    # oxlint
 ```
 
-## Как работает API на Vercel
+ Как работает API на Vercel
 
 Файл `api/index.js` обслуживает `/api/tasks` и `/api/tasks/:id`. Все запросы
 `/api/*` направляются в него правилом из `vercel.json`:
@@ -82,7 +82,7 @@ npm run lint    # oxlint
 ```
 
 Это важно: в обычном (не Next.js) проекте Vercel файл вида `api/[...path].js`
-считается динамическим сегментом **только на один уровень**. Поэтому
+считается динамическим сегментом только на один уровень. Поэтому
 `/api/tasks` работал, а `/api/tasks/1` получал платформенный 404 ещё до
 вызова функции. Rewrite передаёт вложенный путь в параметре `_path`, а
 функция `restoreOriginalUrl()` восстанавливает из него исходный `/api/...`
@@ -91,10 +91,10 @@ npm run lint    # oxlint
 
 Режимы:
 
-1. **Внешний бэкенд.** Если заданы `BACKEND_URL` и `API_KEY`, функция
+1. Внешний бэкенд. Если заданы `BACKEND_URL` и `API_KEY`, функция
    проксирует запросы в развёрнутый Express-сервер и добавляет
    `x-api-key` только на серверной стороне.
-2. **Встроенное хранилище.** Если `BACKEND_URL` не задан, функция сама
+2. Встроенное хранилище. Если `BACKEND_URL` не задан, функция сама
    выполняет CRUD в памяти инстанса. Это удобно для демонстрации на Vercel,
    но данные не сохраняются между холодными стартами. Для постоянного
    хранения укажите `BACKEND_URL`.
@@ -109,23 +109,23 @@ npm run lint    # oxlint
 | PUT | `/api/tasks/:id` | Изменить `title` и/или `completed` |
 | DELETE | `/api/tasks/:id` | Удалить задачу |
 
-## Деплой на Vercel
+ Деплой на Vercel
 
 Репозиторий: <https://github.com/alladin111/my-react> (публичный).
 
-1. В Vercel выберите **Add New → Project → Import Git Repository** и укажите
+1. В Vercel выберите Add New → Project → Import Git Repository и укажите
    `alladin111/my-react`.
-2. Root Directory оставьте `.`. Framework Preset — **Vite**.
+2. Root Directory оставьте `.`. Framework Preset — Vite.
 3. Build Command — `npm run build`, Output Directory — `dist`.
    Эти же значения продублированы в `vercel.json`.
-4. В **Settings → Environment Variables** добавьте для Production, Preview и
+4. В Settings → Environment Variables добавьте для Production, Preview и
    Development:
    - `API_KEY` — ключ для внешнего Express-бэкенда (обязателен при использовании
      `BACKEND_URL`);
    - `BACKEND_URL` — необязательный адрес развёрнутого Express-бэкенда.
      Без него `/api` работает на встроенном хранилище.
 
-> **Важно.** Не называйте секреты `VITE_API_KEY` / `VITE_*`: Vite встраивает
+> Важно. Не называйте секреты `VITE_API_KEY` / `VITE_*`: Vite встраивает
 > такие переменные в клиентский бандл, и они становятся доступны любому
 > посетителю. В проекте ключ читается только серверным кодом.
 
@@ -133,7 +133,7 @@ Vercel автоматически создаёт deployment при каждом 
 - ветка `main` — Production;
 - любая другая ветка и pull request — Preview с отдельной ссылкой.
 
-### CI/CD-сценарий
+# CI/CD-сценарий
 
 ```bash
 # создать ветку с изменениями (если её ещё нет)
@@ -159,7 +159,7 @@ git push -u origin feature-optimization   # Preview-ссылка
 git push origin main                      # Production после проверки Preview
 ```
 
-## Безопасность
+ Безопасность
 
 - `.env`, `.env.local`, `.env.*` (кроме `.env.example`), `node_modules/`, `dist/`
   и `.vercel/` исключены через `.gitignore`.
