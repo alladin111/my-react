@@ -159,7 +159,8 @@ npm test
    инстансам. Для постоянного хранения укажите `BACKEND_URL`.
 
 Проверка конфигурации:
-`GET /api/health` → `{ "status": "ok", "mode": "...", "apiKeyConfigured": true, "tasks": 4 }`.
+`GET /api/health` → `{ "status": "ok", "mode": "...", "apiKeyConfigured": true, "tasks": 4 }`
+(поле `tasks` возвращается только во встроенном serverless-режиме).
 
 ## Деплой на Vercel
 

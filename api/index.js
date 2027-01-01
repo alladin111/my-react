@@ -81,12 +81,15 @@ async function handleProxy(req, res) {
 
 function handleHealth(res) {
   const backendUrl = process.env.BACKEND_URL;
-  sendJson(res, 200, {
+  const payload = {
     status: "ok",
     mode: backendUrl ? "proxy" : "serverless",
     apiKeyConfigured: Boolean(process.env.API_KEY),
-    tasks: store.list().length,
-  });
+  };
+
+  if (!backendUrl) payload.tasks = store.list().length;
+
+  sendJson(res, 200, payload);
 }
 
 // В обычных (не Next.js) Vercel-функциях нет многосегментного catch-all.
