@@ -7,8 +7,6 @@ Production: <https://my-react-cme5.vercel.app>
 поиск, умная сортировка и наглядный прогресс. Клиент — React + Vite, API —
 Express.js, для Vercel — единая serverless-функция `/api`.
 
-Подробный отчёт: [SMART_TODO_REPORT.md](SMART_TODO_REPORT.md).
-
  Возможности
 
 - добавление, редактирование и удаление задач;
