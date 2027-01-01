@@ -1,5 +1,5 @@
 # TodoList — React + Express с деплоем на Vercel
-
+https://my-react-cme5.vercel.app/
 Учебный проект списка задач в клиент-серверном исполнении. Клиент написан на
 React + Vite, API — на Express. Для деплоя на Vercel клиент собирается в
 статику, а `/api/*` обслуживает serverless-функция, которая скрывает API-ключ
