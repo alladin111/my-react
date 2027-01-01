@@ -1,8 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { jest } from "@jest/globals";
 
-// 1. Регистрируем мок ДО импорта App
 jest.unstable_mockModule("../api", () => ({
   fetchTasks: jest.fn(),
   createTask: jest.fn(),
@@ -10,67 +9,155 @@ jest.unstable_mockModule("../api", () => ({
   deleteTask: jest.fn(),
 }));
 
-// 2. Динамически импортируем App и мокнутый api
 const { default: App } = await import("../App");
-const { fetchTasks, createTask, deleteTask } = await import("../api");
+const { fetchTasks, createTask, updateTask, deleteTask } = await import("../api");
+
+const initialTasks = [
+  {
+    id: 1,
+    title: "Купить хлеб",
+    completed: false,
+    priority: "high",
+    dueDate: null,
+    createdAt: "2027-01-01T10:00:00.000Z",
+  },
+  {
+    id: 2,
+    title: "Позвонить маме",
+    completed: true,
+    priority: "low",
+    dueDate: null,
+    createdAt: "2027-01-01T09:00:00.000Z",
+  },
+];
 
 describe("App component", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    fetchTasks.mockResolvedValue([
-      { id: 1, title: "Задача 1", completed: false },
-    ]);
+    fetchTasks.mockResolvedValue(initialTasks);
   });
 
-  test("загружает задачи при монтировании", async () => {
+  test("загружает задачи и показывает статистику", async () => {
     render(<App />);
 
-    expect(await screen.findByText("Задача 1")).toBeInTheDocument();
+    expect(await screen.findByText("Купить хлеб")).toBeInTheDocument();
     expect(fetchTasks).toHaveBeenCalledTimes(1);
-  });
-
-  test("добавляет задачу", async () => {
-    createTask.mockResolvedValue({ id: 2, title: "Новая", completed: false });
-
-    const user = userEvent.setup();
-    render(<App />);
-
-    // дождаться загрузки исходного списка
-    await screen.findByText("Задача 1");
-
-    await user.type(screen.getByPlaceholderText(/новая задача/i), "Новая");
-    await user.click(screen.getByRole("button", { name: /добавить/i }));
-
-    expect(createTask).toHaveBeenCalledWith("Новая");
-    expect(await screen.findByText("Новая")).toBeInTheDocument();
-  });
-
-  test("показывает сводку по задачам", async () => {
-    fetchTasks.mockResolvedValue([
-      { id: 1, title: "Задача 1", completed: false },
-      { id: 2, title: "Задача 2", completed: true },
-    ]);
-
-    render(<App />);
-
     expect(
-      await screen.findByText(
-        /Всего задач: 2 · выполнено: 1 · осталось: 1/i
-      )
+      screen.getByRole("group", { name: "Всего задач: 2" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Завершённых задач: 1" })
     ).toBeInTheDocument();
   });
 
-  test("удаляет задачу", async () => {
-    deleteTask.mockResolvedValue({ message: "ok" });
+  test("добавляет задачу через форму", async () => {
+    createTask.mockResolvedValue({
+      id: 3,
+      title: "Новая задача",
+      completed: false,
+      priority: "medium",
+      dueDate: null,
+      createdAt: "2027-01-01T11:00:00.000Z",
+    });
 
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText("Задача 1");
+    await screen.findByText("Купить хлеб");
 
-    await user.click(screen.getByRole("button", { name: /удалить/i }));
+    await user.type(
+      screen.getByPlaceholderText(/новая задача/i),
+      "Новая задача"
+    );
+    await user.click(
+      screen.getByRole("button", { name: /добавить задачу/i })
+    );
 
-    expect(deleteTask).toHaveBeenCalledWith(1);
-    expect(screen.queryByText("Задача 1")).not.toBeInTheDocument();
+    expect(createTask).toHaveBeenCalledWith({
+      title: "Новая задача",
+      priority: "medium",
+      dueDate: null,
+    });
+    expect(await screen.findByText("Новая задача")).toBeInTheDocument();
+  });
+
+  test("фильтрует задачи по статусу", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText("Купить хлеб");
+
+    await user.click(screen.getByRole("button", { name: /Активные/ }));
+    expect(screen.getByText("Купить хлеб")).toBeInTheDocument();
+    expect(screen.queryByText("Позвонить маме")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Завершённые/ }));
+    expect(screen.queryByText("Купить хлеб")).not.toBeInTheDocument();
+    expect(screen.getByText("Позвонить маме")).toBeInTheDocument();
+  });
+
+  test("ищет задачи по названию", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText("Купить хлеб");
+
+    await user.type(screen.getByLabelText("Поиск по задачам"), "хлеб");
+
+    expect(screen.getByText("Купить хлеб")).toBeInTheDocument();
+    expect(screen.queryByText("Позвонить маме")).not.toBeInTheDocument();
+  });
+
+  test("отмечает задачу выполненной", async () => {
+    updateTask.mockResolvedValue({ ...initialTasks[0], completed: true });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText("Купить хлеб");
+
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /Отметить задачу «Купить хлеб» как выполненную/i,
+      })
+    );
+
+    await waitFor(() => {
+      expect(updateTask).toHaveBeenCalledWith(1, { completed: true });
+    });
+  });
+
+  test("удаляет задачу", async () => {
+    deleteTask.mockResolvedValue({ message: "Удалено" });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText("Купить хлеб");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Удалить задачу «Купить хлеб»/i,
+      })
+    );
+
+    await waitFor(() => {
+      expect(deleteTask).toHaveBeenCalledWith(1);
+    });
+    expect(screen.queryByText("Купить хлеб")).not.toBeInTheDocument();
+  });
+
+  test("показывает ошибку загрузки и позволяет повторить запрос", async () => {
+    fetchTasks.mockRejectedValueOnce(new Error("Сеть недоступна"));
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText("Сеть недоступна")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Повторить/i }));
+
+    expect(await screen.findByText("Купить хлеб")).toBeInTheDocument();
+    expect(fetchTasks).toHaveBeenCalledTimes(2);
   });
 });
