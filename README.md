@@ -1,50 +1,66 @@
-# TodoList — React + Express с деплоем на Vercel
-my-react-cme5.vercel.app
-Учебный проект списка задач в клиент-серверном исполнении. Клиент написан на
-React + Vite, API — на Express. Для деплоя на Vercel клиент собирается в
-статику, а `/api/*` обслуживает serverless-функция, которая скрывает API-ключ
-от браузера.
+# Умный список задач — Smart TodoList
 
+**Production:** <https://my-react-cme5.vercel.app>  
+**Ветка разработки:** `feature/smart-todolist`
 
+Учебное веб-приложение для управления задачами: приоритеты, сроки, фильтры,
+поиск, умная сортировка и наглядный прогресс. Клиент — React + Vite, API —
+Express.js, для Vercel — единая serverless-функция `/api`.
 
- Структура
+Подробный отчёт: [SMART_TODO_REPORT.md](SMART_TODO_REPORT.md).
+
+## Возможности
+
+- добавление, редактирование и удаление задач;
+- отметка выполнения через чекбокс;
+- фильтры **Все / Активные / Завершённые** со счётчиками;
+- поиск по названию;
+- сортировка: умная, по приоритету, по сроку, сначала новые;
+- приоритеты «Низкий / Средний / Высокий»;
+- сроки выполнения и подсветка просроченных задач;
+- сводка: всего, активные, завершённые, просроченные и процент прогресса;
+- тёмная и светлая темы через `prefers-color-scheme`;
+- адаптивная вёрстка для телефона, планшета и десктопа;
+- ошибки сети/сервера, баннер ошибки и кнопка повтора;
+- serverless-режим Vercel и проксирование на внешний Express-бэкенд.
+
+## Структура
 
 | Путь | Назначение |
 | --- | --- |
-| `src/` | React-клиент (Vite) |
-| `api/index.js` | Единая serverless-функция Vercel для `/api/*` |
-| `todo-backend/` | Исходный Express-сервер для локальной разработки и отдельного деплоя |
-| `vercel.json` | Настройки сборки Vercel: Vite, `npm run build`, `dist` |
-| `.env.example` | Шаблон переменных окружения без секретов |
+| `src/App.jsx` | Состояние приложения, загрузка задач, фильтры и статистика |
+| `src/components/TaskForm.jsx` | Форма добавления задачи |
+| `src/components/TaskFilters.jsx` | Фильтры, поиск и сортировка |
+| `src/components/TaskList.jsx` | Список задач и пустое состояние |
+| `src/components/TaskItem.jsx` | Карточка задачи, чекбокс, редактирование, удаление |
+| `src/components/StatsPanel.jsx` | Статистика и прогресс-бар |
+| `src/lib/taskUtils.js` | Фильтрация, сортировка, сроки и статистика |
+| `src/api.js` | Обёртка над `fetch`, обработка ошибок и таймаута |
+| `lib/tasks.js` | Общая модель задач, валидация и in-memory `TaskStore` |
+| `api/index.js` | Serverless-функция Vercel для `/api/*` |
+| `todo-backend/app.js` | Express-приложение, middleware и REST-маршруты |
+| `todo-backend/server.js` | Запуск Express-сервера |
+| `todo-backend/app.test.js` | Интеграционные тесты API (Node Test Runner) |
+| `vercel.json` | Vite, `npm run build`, `dist` и rewrite для `/api/*` |
 
-Позже клиент из `todo-frontend/` перенесён в корень, чтобы Vercel мог
-собирать проект со стандартными настройками (Root Directory — `.`).
+## Локальный запуск
 
- Возможности
+Требуется Node.js 20.19+ или 22.12+.
 
-- добавление, редактирование, удаление и отметка выполнения задач;
-- баннер ошибки с кнопкой повтора последнего действия;
-- сводка «всего / выполнено / осталось» с `aria-live` для доступности;
-- адаптивная вёрстка и понятные состояния загрузки/пустого списка.
-
- Локальный запуск
-
-Требуется Node.js 20+ и npm.
-
-# 1. Бэкенд
+### 1. Бэкенд
 
 ```bash
 cd todo-backend
 npm install
 copy .env.example .env
-# Укажите в .env свой API_KEY, например сгенерированный:
+# В .env укажите API_KEY, например:
 # node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 npm start
 ```
 
-Сервер запустится на `http://localhost:3000`.
+API будет доступен на `http://localhost:3000`.
 
-# 2. Клиент
+### 2. Клиент
 
 В корне репозитория:
 
@@ -59,111 +75,133 @@ npm run dev
 
 Откройте `http://localhost:5173`.
 
-Браузер обращается только к `/api/*` на том же origin. В режиме разработки
-Vite проксирует запросы на Express и сам добавляет заголовок `x-api-key`
-(см. `vite.config.js`). В production это делает serverless-функция. Поэтому
-ключ не попадает в JavaScript-бандл и не виден в DevTools.
+Браузер обращается только к `/api/*` на своём origin. В development запросы
+проксирует Vite и сам добавляет `x-api-key`; в production это делает
+serverless-функция Vercel. Ключ не попадает в клиентский JavaScript.
 
- Проверки
+## API
 
-```bash
-npm run build   # production-сборка в dist/
-npm test        # тесты Jest + Testing Library
-npm run lint    # oxlint
+Все маршруты, кроме `GET /api/health`, требуют заголовок `x-api-key`.
+
+| Метод | Маршрут | Действие |
+| --- | --- | --- |
+| GET | `/api/health` | Проверка сервиса и наличия ключа |
+| GET | `/api/tasks` | Список задач |
+| GET | `/api/tasks/:id` | Одна задача |
+| POST | `/api/tasks` | Создать задачу |
+| PUT / PATCH | `/api/tasks/:id` | Обновить поля задачи |
+| DELETE | `/api/tasks/:id` | Удалить задачу |
+
+Модель задачи:
+
+```json
+{
+  "id": 1,
+  "title": "Подготовить отчёт",
+  "completed": false,
+  "priority": "high",
+  "dueDate": "2027-01-15",
+  "createdAt": "2027-01-01T10:00:00.000Z",
+  "updatedAt": "2027-01-01T10:00:00.000Z"
+}
 ```
 
- Как работает API на Vercel
+- `title` — непустая строка до 200 символов;
+- `priority` — `low`, `medium` или `high` (по умолчанию `medium`);
+- `dueDate` — `YYYY-MM-DD` или `null`;
+- `completed` — только `boolean`.
 
-Файл `api/index.js` обслуживает `/api/tasks` и `/api/tasks/:id`. Все запросы
-`/api/*` направляются в него правилом из `vercel.json`:
+Пример запроса:
+
+```bash
+curl -X POST http://localhost:3000/api/tasks \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: <ваш API_KEY>" \
+  -d '{"title":"Подготовить отчёт","priority":"high","dueDate":"2027-01-15"}'
+```
+
+## Проверки
+
+```bash
+npm run lint    # oxlint
+npm test        # Jest: компоненты, утилиты и API-клиент
+npm run build   # production-сборка в dist/
+```
+
+В текущей версии — **35 Jest-тестов** (8 наборов) и **8 интеграционных
+тестов API**. Запуск тестов бэкенда:
+
+```bash
+cd todo-backend
+npm test
+```
+
+## Как работает API на Vercel
+
+`api/index.js` обслуживает `/api/*`. В `vercel.json` используется rewrite:
 
 ```json
 { "source": "/api/:path*", "destination": "/api?_path=:path*" }
 ```
 
-Это важно: в обычном (не Next.js) проекте Vercel файл вида `api/[...path].js`
-считается динамическим сегментом только на один уровень. Поэтому
-`/api/tasks` работал, а `/api/tasks/1` получал платформенный 404 ещё до
-вызова функции. Rewrite передаёт вложенный путь в параметре `_path`, а
-функция `restoreOriginalUrl()` восстанавливает из него исходный `/api/...`
-перед обработкой. Так работают и `GET /api/tasks`, и `PUT`/`DELETE`
-`/api/tasks/:id`.
+В обычных (не Next.js) Vercel-функциях `api/[...path].js` захватывает только
+один сегмент пути. Поэтому путь передаётся через `_path`, а функция
+`restoreOriginalUrl()` восстанавливает исходный `/api/...` перед обработкой.
 
 Режимы:
 
-1. Внешний бэкенд. Если заданы `BACKEND_URL` и `API_KEY`, функция
-   проксирует запросы в развёрнутый Express-сервер и добавляет
-   `x-api-key` только на серверной стороне.
-2. Встроенное хранилище. Если `BACKEND_URL` не задан, функция сама
-   выполняет CRUD в памяти инстанса. Это удобно для демонстрации на Vercel,
-   но данные не сохраняются между холодными стартами. Для постоянного
-   хранения укажите `BACKEND_URL`.
+1. **Внешний Express-бэкенд.** Если заданы `BACKEND_URL` и `API_KEY`,
+   запросы проксируются во внешний Express, а `x-api-key` добавляется на
+   серверной стороне.
+2. **Встроенное хранилище.** Если `BACKEND_URL` не задан, функция выполняет
+   CRUD в памяти инстанса. Этого достаточно для демо, но данные не
+   сохраняются между холодными стартами и могут быть не видны разным
+   инстансам. Для постоянного хранения укажите `BACKEND_URL`.
 
-Проверка конфигурации без раскрытия секрета:
-`GET /api/health` → `{ "status": "ok", "mode": "proxy" | "serverless", "apiKeyConfigured": true | false }`.
+Проверка конфигурации:
+`GET /api/health` → `{ "status": "ok", "mode": "...", "apiKeyConfigured": true, "tasks": 4 }`.
 
-| Метод | Маршрут | Действие |
-| --- | --- | --- |
-| GET | `/api/tasks` | Получить список задач |
-| POST | `/api/tasks` | Создать задачу (`{ "title": "..." }`) |
-| PUT | `/api/tasks/:id` | Изменить `title` и/или `completed` |
-| DELETE | `/api/tasks/:id` | Удалить задачу |
-
- Деплой на Vercel
+## Деплой на Vercel
 
 Репозиторий: <https://github.com/alladin111/my-react> (публичный).
 
-1. В Vercel выберите Add New → Project → Import Git Repository и укажите
+1. В Vercel выберите **Add New → Project → Import Git Repository** и укажите
    `alladin111/my-react`.
-2. Root Directory оставьте `.`. Framework Preset — Vite.
+2. Root Directory — `.`, Framework Preset — **Vite**.
 3. Build Command — `npm run build`, Output Directory — `dist`.
-   Эти же значения продублированы в `vercel.json`.
-4. В Settings → Environment Variables добавьте для Production, Preview и
-   Development:
-   - `API_KEY` — ключ для внешнего Express-бэкенда (обязателен при использовании
-     `BACKEND_URL`);
+4. В **Settings → Environment Variables** для Production, Preview и
+   Development задайте:
+   - `API_KEY` — ключ для внешнего Express-бэкенда (обязателен в режиме
+     прокси);
    - `BACKEND_URL` — необязательный адрес развёрнутого Express-бэкенда.
-     Без него `/api` работает на встроенном хранилище.
 
-> Важно. Не называйте секреты `VITE_API_KEY` / `VITE_*`: Vite встраивает
-> такие переменные в клиентский бандл, и они становятся доступны любому
-> посетителю. В проекте ключ читается только серверным кодом.
+> Не используйте префикс `VITE_` для секретов: такие переменные Vite
+> встраивает в клиентский бандл.
 
-Vercel автоматически создаёт deployment при каждом push:
-- ветка `main` — Production;
-- любая другая ветка и pull request — Preview с отдельной ссылкой.
-
-# CI/CD-сценарий
+Vercel автоматически создаёт deployment при push:
+- `main` — Production;
+- `feature/smart-todolist` и другие ветки — Preview с отдельной ссылкой.
 
 ```bash
-# создать ветку с изменениями (если её ещё нет)
-git checkout -b feature-optimization
-# ... изменить README/интерфейс ...
-git add .
-git commit -m "docs: обновление README и оптимизация UI"
-git push -u origin feature-optimization
-# Vercel создаст Preview-ссылку для ветки
-
+git push -u origin feature/smart-todolist   # Preview
+# проверить Preview-ссылку
 git checkout main
-git merge --no-ff feature-optimization
-git push origin main
-# Production обновится автоматически
+git merge --no-ff feature/smart-todolist
+git push origin main                        # Production
 ```
 
-Ветка `feature-optimization` уже создана и смержена в локальный `main`.
-Чтобы сначала увидеть Preview, а затем обновить Production, отправьте ветки
-именно в таком порядке:
+## CI
 
-```bash
-git push -u origin feature-optimization   # Preview-ссылка
-git push origin main                      # Production после проверки Preview
-```
+GitHub Actions запускает lint, Jest-тесты, сборку и тесты Express API:
+`.github/workflows/ci.yml`. Проверка секретов: `.env`-файлы не должны
+попадать в индекс Git.
 
- Безопасность
+## Безопасность
 
-- `.env`, `.env.local`, `.env.*` (кроме `.env.example`), `node_modules/`, `dist/`
-  и `.vercel/` исключены через `.gitignore`.
+- `.env`, `.env.local`, `.env.*` (кроме `.env.example`), `node_modules/`,
+  `dist/` и `.vercel/` исключены из Git.
 - В репозитории нет реальных ключей.
-- API-ключ сравнивается на сервере без логирования значения.
-- Serverless-функция не принимает ключ от клиента и не пересылает лишние
-  заголовки во внешний API.
+- Express проверяет `x-api-key` для всех `/api/*` (кроме health) через
+  middleware; ключ сравнивается через `crypto.timingSafeEqual` и не пишется
+  в логи.
+- Внешний API получает ключ только от серверной функции Vercel.

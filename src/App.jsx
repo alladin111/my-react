@@ -1,126 +1,233 @@
-import { useEffect, useState, useCallback } from "react";
-import TaskInput from "./components/TaskInput";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import StatsPanel from "./components/StatsPanel";
+import TaskFilters from "./components/TaskFilters";
+import TaskForm from "./components/TaskForm";
 import TaskList from "./components/TaskList";
-import { fetchTasks, createTask, updateTask, deleteTask } from "./api";
+import { createTask, deleteTask, fetchTasks, updateTask } from "./api";
+import {
+  filterTasks,
+  formatTodayLabel,
+  getTaskStats,
+  sortTasks,
+} from "./lib/taskUtils";
 
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);        // текст ошибки (баннер)
-  const [retryAction, setRetryAction] = useState(null); // последнее неудачное действие
+  const [error, setError] = useState(null);
+  const [retryAction, setRetryAction] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("smart");
 
-  // Загрузка при монтировании
   useEffect(() => {
     let cancelled = false;
+
     (async () => {
       try {
         const data = await fetchTasks();
-        if (!cancelled) setTasks(data);
-      } catch (e) {
-        if (!cancelled) setError(e.message);
+        if (!cancelled) setTasks(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (!cancelled) setError(error.message);
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
-  }, []);
 
-  // Универсальный помощник: выполняет действие, при ошибке сохраняет retry
-  const runAction = useCallback(async (action, onSuccess) => {
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const runAction = useCallback(
+    async (action, { retryable = true } = {}) => {
+      setError(null);
+      setRetryAction(null);
+
+      try {
+        await action();
+      } catch (error) {
+        setError(error.message);
+        if (retryable) setRetryAction({ action });
+        throw error;
+      }
+    },
+    []
+  );
+
+  const handleAddTask = useCallback(
+    async (task) => {
+      await runAction(
+        async () => {
+          const created = await createTask(task);
+          setTasks((previous) => [...previous, created]);
+        },
+        { retryable: false }
+      );
+    },
+    [runAction]
+  );
+
+  const handleUpdateTask = useCallback(
+    async (id, changes) => {
+      await runAction(async () => {
+        const updated = await updateTask(id, changes);
+        setTasks((previous) =>
+          previous.map((task) => (task.id === id ? updated : task))
+        );
+      }).catch(() => {});
+    },
+    [runAction]
+  );
+
+  const handleDeleteTask = useCallback(
+    async (id) => {
+      await runAction(async () => {
+        await deleteTask(id);
+        setTasks((previous) => previous.filter((task) => task.id !== id));
+      }).catch(() => {});
+    },
+    [runAction]
+  );
+
+  const handleRetry = useCallback(() => {
+    if (retryAction) {
+      runAction(retryAction.action).catch(() => {});
+      return;
+    }
+
     setError(null);
     setRetryAction(null);
-    try {
-      await action();
-      if (onSuccess) onSuccess();
-    } catch (e) {
-      setError(e.message);
-      // сохраняем действие, чтобы пользователь мог повторить его без ссылки
-      // на сам runAction внутри его же useCallback
-      setRetryAction({ action, onSuccess });
-      throw e; // пробрасываем, чтобы TaskInput не очистил поле
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  }, [retryAction, runAction]);
+
+  const counts = useMemo(
+    () => ({
+      all: tasks.length,
+      active: tasks.filter((task) => !task.completed).length,
+      completed: tasks.filter((task) => task.completed).length,
+    }),
+    [tasks]
+  );
+
+  const stats = useMemo(() => getTaskStats(tasks), [tasks]);
+  const visibleTasks = useMemo(
+    () => sortTasks(filterTasks(tasks, { filter, query }), sort),
+    [tasks, filter, query, sort]
+  );
+
+  let emptyMessage = "Список пуст — добавьте первую задачу";
+  if (tasks.length > 0 && visibleTasks.length === 0) {
+    if (query.trim()) {
+      emptyMessage = "По вашему запросу ничего не найдено";
+    } else if (filter === "active") {
+      emptyMessage = "Активных задач нет";
+    } else if (filter === "completed") {
+      emptyMessage = "Завершённых задач пока нет";
     }
-  }, []);
-
-  // Добавление: TaskInput ждёт промис, чтобы очистить поле только при успехе
-  const handleAddTask = useCallback(async (title) => {
-    await runAction(
-      async () => {
-        const newTask = await createTask(title);
-        setTasks((prev) => [...prev, newTask]);
-      }
-    );
-  }, [runAction]);
-
-  const handleDeleteTask = useCallback(async (id) => {
-    await runAction(async () => {
-      await deleteTask(id);
-      setTasks((prev) => prev.filter((t) => t.id !== id));
-    }).catch(() => {});
-  }, [runAction]);
-
-  const handleUpdateTask = useCallback(async (id, data) => {
-    await runAction(async () => {
-      const updated = await updateTask(id, data);
-      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
-    }).catch(() => {});
-  }, [runAction]);
-
-  if (loading) return <p>Загрузка...</p>;
-
-  const completedCount = tasks.filter((task) => task.completed).length;
+  }
 
   return (
-    <div style={{ maxWidth: 600, margin: "40px auto", fontFamily: "sans-serif" }}>
-      <h1>TodoList</h1>
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand__mark" aria-hidden="true">
+            ✓
+          </span>
+          <div>
+            <p className="eyebrow">Smart TodoList</p>
+            <h1>Умный список задач</h1>
+            <p className="app-header__subtitle">
+              Расставляйте приоритеты, следите за сроками и держите фокус на
+              важном.
+            </p>
+          </div>
+        </div>
 
-      <p
-        aria-live="polite"
-        style={{ color: "#555", marginTop: -8, marginBottom: 16 }}
-      >
-        Всего задач: {tasks.length} · выполнено: {completedCount} · осталось:{" "}
-        {tasks.length - completedCount}
-      </p>
+        <div className="today-card">
+          <span>Сегодня</span>
+          <strong>{formatTodayLabel()}</strong>
+        </div>
+      </header>
 
-      {/* Баннер ошибки — не заменяет список */}
-      {error && (
-        <div
-          style={{
-            background: "#fdecea",
-            border: "1px solid #f5c6cb",
-            color: "#721c24",
-            padding: 8,
-            borderRadius: 4,
-            marginBottom: 12,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span>Ошибка: {error}</span>
-          <span style={{ display: "flex", gap: 8 }}>
-            {retryAction && (
+      <main className="app-main">
+        <StatsPanel stats={stats} />
+
+        {error && (
+          <div className="error-banner" role="alert">
+            <div>
+              <strong>Что-то пошло не так</strong>
+              <p>{error}</p>
+            </div>
+            <div className="error-banner__actions">
               <button
-                onClick={() =>
-                  runAction(retryAction.action, retryAction.onSuccess).catch(() => {})
-                }
+                type="button"
+                className="button button--small button--primary"
+                onClick={handleRetry}
               >
                 Повторить
               </button>
-            )}
-            <button onClick={() => { setError(null); setRetryAction(null); }}>
-              Закрыть
-            </button>
-          </span>
-        </div>
-      )}
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => {
+                  setError(null);
+                  setRetryAction(null);
+                }}
+              >
+                Закрыть
+              </button>
+            </div>
+          </div>
+        )}
 
-      <TaskInput onAdd={handleAddTask} />
+        {loading ? (
+          <div className="loading-state" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <span>Загружаем задачи...</span>
+          </div>
+        ) : (
+          <>
+            <TaskForm onAdd={handleAddTask} />
 
-      <TaskList
-        tasks={tasks}
-        onUpdate={handleUpdateTask}
-        onDelete={handleDeleteTask}
-      />
+            <section className="tasks-section" aria-labelledby="tasks-heading">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Список</p>
+                  <h2 id="tasks-heading">Задачи</h2>
+                </div>
+                <span className="section-count" aria-live="polite">
+                  Показано {visibleTasks.length} из {tasks.length}
+                </span>
+              </div>
+
+              <TaskFilters
+                filter={filter}
+                onFilterChange={setFilter}
+                counts={counts}
+                query={query}
+                onQueryChange={setQuery}
+                sort={sort}
+                onSortChange={setSort}
+              />
+
+              <TaskList
+                tasks={visibleTasks}
+                onUpdate={handleUpdateTask}
+                onDelete={handleDeleteTask}
+                emptyMessage={emptyMessage}
+              />
+            </section>
+          </>
+        )}
+      </main>
+
+      <footer className="app-footer">
+        <span>Smart TodoList</span>
+        <span>React · Vite · Express · Vercel</span>
+      </footer>
     </div>
   );
 }

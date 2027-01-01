@@ -1,16 +1,20 @@
 {
   "name": "todo-backend",
   "version": "1.0.0",
-  "description": "Express API for the TodoList application",
+  "description": "Express API for the Smart TodoList application",
   "main": "server.js",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

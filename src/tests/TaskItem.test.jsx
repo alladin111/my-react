@@ -1,59 +1,109 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { jest } from "@jest/globals";  // ← добавлен импорт
+import { jest } from "@jest/globals";
 import TaskItem from "../components/TaskItem";
 
-const baseTask = { id: 1, title: "Выучить Jest", completed: false };
+const baseTask = {
+  id: 1,
+  title: "Подготовить отчёт",
+  completed: false,
+  priority: "high",
+  dueDate: "2027-01-10",
+};
+
+function renderItem(overrides = {}) {
+  const props = {
+    task: baseTask,
+    onUpdate: jest.fn().mockResolvedValue(undefined),
+    onDelete: jest.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+
+  render(<TaskItem {...props} />);
+  return props;
+}
 
 describe("TaskItem component", () => {
-  test("рендерит текст задачи", () => {
-    render(
-      <TaskItem task={baseTask} onUpdate={jest.fn()} onDelete={jest.fn()} />
-    );
-    expect(screen.getByText("Выучить Jest")).toBeInTheDocument();
+  test("рендерит название, приоритет и срок", () => {
+    renderItem();
+
+    expect(screen.getByText("Подготовить отчёт")).toBeInTheDocument();
+    expect(screen.getByText("Высокий")).toBeInTheDocument();
+    expect(screen.getByText(/Срок:/)).toBeInTheDocument();
   });
 
-  test("вызывает onDelete с id при клике на «Удалить»", async () => {
+  test("переключает статус выполнения", async () => {
+    const props = renderItem();
     const user = userEvent.setup();
-    const onDelete = jest.fn();
-    render(
-      <TaskItem task={baseTask} onUpdate={jest.fn()} onDelete={onDelete} />
-    );
-
-    await user.click(screen.getByRole("button", { name: /удалить/i }));
-    expect(onDelete).toHaveBeenCalledWith(1);
-  });
-
-  test("переключение чекбокса вызывает onUpdate с completed: true", async () => {
-    const user = userEvent.setup();
-    const onUpdate = jest.fn().mockResolvedValue(undefined);
-    render(
-      <TaskItem task={baseTask} onUpdate={onUpdate} onDelete={jest.fn()} />
-    );
 
     await user.click(screen.getByRole("checkbox"));
-    expect(onUpdate).toHaveBeenCalledWith(1, {
-      title: "Выучить Jest",
-      completed: true,
+
+    await waitFor(() => {
+      expect(props.onUpdate).toHaveBeenCalledWith(1, { completed: true });
     });
   });
 
-  test("редактирование и сохранение вызывают onUpdate с новым title", async () => {
+  test("удаляет задачу", async () => {
+    const props = renderItem();
     const user = userEvent.setup();
-    const onUpdate = jest.fn().mockResolvedValue(undefined);
-    render(
-      <TaskItem task={baseTask} onUpdate={onUpdate} onDelete={jest.fn()} />
+
+    await user.click(
+      screen.getByRole("button", { name: /Удалить задачу/ })
     );
 
-    await user.click(screen.getByRole("button", { name: /изменить/i }));
-    const input = screen.getByDisplayValue("Выучить Jest");
-    await user.clear(input);
-    await user.type(input, "Обновлённая задача");
-    await user.click(screen.getByRole("button", { name: /сохранить/i }));
-
-    expect(onUpdate).toHaveBeenCalledWith(1, {
-      title: "Обновлённая задача",
-      completed: false,
+    await waitFor(() => {
+      expect(props.onDelete).toHaveBeenCalledWith(1);
     });
+  });
+
+  test("редактирует название, приоритет и срок", async () => {
+    const props = renderItem();
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: /Изменить задачу/ })
+    );
+
+    const title = screen.getByLabelText("Название задачи");
+    await user.clear(title);
+    await user.type(title, "Новое название");
+    await user.selectOptions(screen.getByLabelText("Приоритет"), "low");
+    fireEvent.change(screen.getByLabelText("Срок"), {
+      target: { value: "2027-03-01" },
+    });
+
+    await user.click(screen.getByRole("button", { name: /Сохранить/ }));
+
+    await waitFor(() => {
+      expect(props.onUpdate).toHaveBeenCalledWith(1, {
+        title: "Новое название",
+        priority: "low",
+        dueDate: "2027-03-01",
+      });
+    });
+  });
+
+  test("не сохраняет пустое название", async () => {
+    const props = renderItem();
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: /Изменить задачу/ })
+    );
+    await user.clear(screen.getByLabelText("Название задачи"));
+    await user.click(screen.getByRole("button", { name: /Сохранить/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Введите название задачи"
+    );
+    expect(props.onUpdate).not.toHaveBeenCalled();
+  });
+
+  test("показывает просроченный срок", () => {
+    renderItem({
+      task: { ...baseTask, dueDate: "2020-01-01" },
+    });
+
+    expect(screen.getByText(/Просрочено:/)).toBeInTheDocument();
   });
 });

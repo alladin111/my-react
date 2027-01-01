@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature-optimization]
+    branches: [main, feature-optimization, "feature/**"]
   pull_request:
 
 permissions:
@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install backend dependencies
+        run: npm ci --prefix todo-backend
+
       - name: Check that env files are not tracked
         run: |
           bad=$(git ls-files | grep -E '(^|/)\.env(\..*)?$' | grep -v '\.example$' || true)
@@ -37,8 +40,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
+      - name: Test frontend
         run: npm test -- --runInBand
+
+      - name: Test backend API
+        run: npm test --prefix todo-backend
 
       - name: Build
         run: npm run build
